@@ -110,8 +110,7 @@ fn main() {
             ..default()
         }))
         .add_plugins(EguiPlugin::default())
-        .add_plugins(TransformGizmoPlugin)
-        //.add_plugins(GizmoPickingPlugin)
+        .add_plugins((TransformGizmoPlugin, MeshPickingPlugin))
         .add_plugins(PanOrbitCameraPlugin)
         .add_systems(
             Startup,
@@ -283,8 +282,13 @@ fn keyboard_input_system(
 }
 
 fn deserialize_db() -> AsanaData {
+    // I used bincode stuff to include AsanaData on web
+    // there was not a way I knew of to include this data in WASM build
+    // so it gets compiled in with include_bytes!
+
     // asanas: Vec<AsanaDB>,
     // poses: HashMap<i32, Vec<Joint>>,
+
     let db = include_bytes!("../out_db");
     bincode::decode_from_slice(db, bincode::config::legacy())
         .unwrap()
@@ -338,7 +342,7 @@ fn spawn_camera(mut commands: Commands) {
             modifier_pan: Some(KeyCode::ShiftLeft),
             ..Default::default()
         },
-        //GizmoCamera,
+        TransformGizmoCamera,
     ));
 
     commands.insert_resource(OriginalCameraTransform(transform));
@@ -362,8 +366,7 @@ fn spawn_mat(
             Mesh3d(meshes.add(Cuboid::new(57.35 * 2.0, 0.5 * 2.0, 21.7 * 2.0))),
             Transform::from_xyz(0.0, -109.5, 0.0),
             MeshMaterial3d(material_handle),
-        ))
-        .observe(bone_click);
+        ));
 
     let height = 75.0;
     let x = 50.0;
@@ -410,7 +413,7 @@ fn spawn_bone(
     bone_parent: Entity,
     skeleton_id: i32,
 ) -> Entity {
-    let pickable = false;
+    let pickable = true;
     let make_bone_axis = true;
     let new_bone = if pickable {
         commands
@@ -418,22 +421,10 @@ fn spawn_bone(
                 Mesh3d(meshes.add(make_bone_mesh(bone_cube))),
                 MeshMaterial3d(material),
                 bone_cube.transform,
-                //Transform::IDENTITY,
                 Pickable {
                     should_block_lower: false,
                     is_hoverable: true,
                 },
-                //PickSelection { is_selected: false },
-                /*
-                                OutlineVolume {
-                                    visible: false,
-                                    colour: Color::WHITE,
-                                    width: 2.0,
-                                },
-                                OutlineStencil::default(),
-                                OutlineMode::default(),
-                                ComputedOutline::default(),
-                */
                 Name::from(bone_cube.name.clone()),
                 Bone {
                     id: bone_id,
@@ -514,22 +505,10 @@ fn spawn_skeleton(
             Mesh3d(meshes.add(mesh)),
             MeshMaterial3d(material_handle.clone()),
             bone.transform,
-            //Transform::IDENTITY,
             Pickable {
                 should_block_lower: false,
                 is_hoverable: true,
             },
-            //PickSelection { is_selected: false },
-            /*
-                        OutlineVolume {
-                            visible: false,
-                            colour: Color::WHITE,
-                            width: 2.0,
-                        },
-                        OutlineStencil::default(),
-                        OutlineMode::default(),
-                        ComputedOutline::default(),
-            */
             Name::from(name),
             Bone {
                 id: bone_id,
@@ -1046,6 +1025,7 @@ fn spawn_main_axis(
     });
 }
 
+/*
 fn bone_click(
     mut click: On<PointerRelease>,
     bones: Query<(Entity, &Bone /*, &mut PickSelection*/, &Name)>,
@@ -1056,4 +1036,22 @@ fn bone_click(
     for (_entity, _bone /*, mut pick*/, _name) in bones {
         //pick.is_selected = entity == click.entity;
     }
+}
+*/
+
+fn bone_click(
+    mut click: On<PointerRelease>,
+    mut commands: Commands,
+    existing: Query<Entity, With<TransformGizmoFocus>>,
+) {
+    click.propagate(false);
+    if click.button != PointerButton::Primary {
+        return;
+    }
+    // Remove focus from all entities
+    for e in &existing {
+        commands.entity(e).remove::<TransformGizmoFocus>();
+    }
+    // Add focus to clicked entity
+    commands.entity(click.entity).insert(TransformGizmoFocus);
 }

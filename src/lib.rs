@@ -1,4 +1,3 @@
-//pub mod picking;
 pub mod skeleton;
 pub mod vector_ops;
 
@@ -20,6 +19,7 @@ pub struct Asana {
 #[derive(Serialize, Deserialize, Decode, Encode)]
 pub struct AsanaData {
     pub asanas: Vec<Asana>,
+    // HashMap<asana.pose_id, joints>
     pub poses: HashMap<i32, Vec<Joint>>,
 }
 
