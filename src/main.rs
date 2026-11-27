@@ -1,12 +1,14 @@
 use bevy::light::NotShadowCaster;
+use bevy::ui::Pressed;
 use bevy::{prelude::*, window::WindowResolution};
 use bevy_egui::{EguiContexts, EguiPlugin, EguiPrimaryContextPass};
 //use bevy_mod_outline::{ComputedOutline, OutlineMode, OutlineStencil, OutlineVolume};
 use bevy_panorbit_camera::{PanOrbitCamera, PanOrbitCameraPlugin};
+use egui::{LayerId, Ui, UiBuilder};
 use fuzzy_matcher::{skim::SkimMatcherV2, FuzzyMatcher};
 use std::collections::BTreeMap;
-use transform_gizmo_bevy::{enum_set, GizmoCamera, GizmoMode, GizmoOptions, TransformGizmoPlugin};
-use yogamat_wasm::picking::{GizmoPickingPlugin, PickSelection};
+//use transform_gizmo_bevy::{enum_set, GizmoCamera, GizmoMode, GizmoOptions, TransformGizmoPlugin};
+//use yogamat_wasm::picking::{GizmoPickingPlugin, PickSelection};
 use yogamat_wasm::skeleton::{self, make_bone_mesh, BoneCube, JointMatrix};
 use yogamat_wasm::AsanaData;
 
@@ -109,7 +111,7 @@ fn main() {
         }))
         .add_plugins(EguiPlugin::default())
         .add_plugins(TransformGizmoPlugin)
-        .add_plugins(GizmoPickingPlugin)
+        //.add_plugins(GizmoPickingPlugin)
         .add_plugins(PanOrbitCameraPlugin)
         .add_systems(
             Startup,
@@ -127,6 +129,7 @@ fn main() {
         .add_systems(PostStartup, initial_pose)
         .add_systems(Update, (keyboard_input_system, button_clicked))
         .add_systems(EguiPrimaryContextPass, pose_egui)
+        /*
         .insert_resource(GizmoOptions {
             gizmo_modes: enum_set!(
                 GizmoMode::TranslateX
@@ -138,6 +141,7 @@ fn main() {
             ),
             ..default()
         })
+        */
         .register_type::<MeshMaterial3d<StandardMaterial>>()
         //.register_type_data::<MeshMaterial3d<StandardMaterial>, ReflectSerialize>()
         .run();
@@ -152,10 +156,21 @@ fn pose_egui(
     bones: Query<(Entity, &mut Transform, &Bone)>,
     asana_text: Query<&mut Text, With<AsanaName>>,
 ) {
-    let ctx = contexts.ctx_mut().unwrap();
-    egui::SidePanel::left("left_panel")
+    let Ok(ctx) = contexts.ctx_mut() else {
+        return;
+    };
+
+    let mut viewport_ui = Ui::new(
+        ctx.clone(),
+        "viewport".into(),
+        UiBuilder::new()
+            .layer_id(LayerId::background())
+            .max_rect(ctx.viewport_rect()),
+    );
+
+    egui::Panel::left("left_panel")
         .resizable(true)
-        .show(ctx, |ui| {
+        .show(&mut viewport_ui, |ui| {
             ui.vertical(|ui| {
                 if ui
                     .checkbox(&mut yoga_assets.check_sanskrit, "Search in Sanskrit")
@@ -323,7 +338,7 @@ fn spawn_camera(mut commands: Commands) {
             modifier_pan: Some(KeyCode::ShiftLeft),
             ..Default::default()
         },
-        GizmoCamera,
+        //GizmoCamera,
     ));
 
     commands.insert_resource(OriginalCameraTransform(transform));
@@ -364,7 +379,7 @@ fn spawn_mat(
         let light = commands
             .spawn((
                 SpotLight {
-                    shadows_enabled: true,
+                    shadow_maps_enabled: true,
                     intensity: 1_000_000_000.0,
                     range: 250.0,
                     radius: 45.0,
@@ -408,7 +423,7 @@ fn spawn_bone(
                     should_block_lower: false,
                     is_hoverable: true,
                 },
-                PickSelection { is_selected: false },
+                //PickSelection { is_selected: false },
                 /*
                                 OutlineVolume {
                                     visible: false,
@@ -504,7 +519,7 @@ fn spawn_skeleton(
                 should_block_lower: false,
                 is_hoverable: true,
             },
-            PickSelection { is_selected: false },
+            //PickSelection { is_selected: false },
             /*
                         OutlineVolume {
                             visible: false,
@@ -814,18 +829,16 @@ fn spawn_skeleton(
 
 fn button_clicked(
     mut cam_query: Query<(&mut PanOrbitCamera, &mut Transform)>,
-    interactions: Query<&Interaction, (With<ResetViewButton>, Changed<Interaction>)>,
+    interactions: Query<&Pressed, (With<ResetViewButton>, Changed<Pressed>)>,
 ) {
-    for interaction in interactions {
-        if let Interaction::Pressed = interaction {
-            let (default_transform, default_focus) = default_viewpoint();
-            if let Ok((mut pan_orbit, mut transform)) = cam_query.single_mut() {
-                pan_orbit.target_focus = default_focus;
-                *transform = default_transform;
-                pan_orbit.force_update = true;
-                pan_orbit.is_upside_down = false;
-                pan_orbit.target_radius = (transform.translation - default_focus).length();
-            }
+    for _pressed in interactions {
+        let (default_transform, default_focus) = default_viewpoint();
+        if let Ok((mut pan_orbit, mut transform)) = cam_query.single_mut() {
+            pan_orbit.target_focus = default_focus;
+            *transform = default_transform;
+            pan_orbit.force_update = true;
+            pan_orbit.is_upside_down = false;
+            pan_orbit.target_radius = (transform.translation - default_focus).length();
         }
     }
 }
@@ -857,8 +870,8 @@ fn setup_ui(mut commands: Commands, my_assets: Res<YogaAssets>) {
                     AsanaName,
                     Text::new("YogaMat Lives!"),
                     TextFont {
-                        font: my_assets.font.clone(),
-                        font_size: 30.0,
+                        font: my_assets.font.clone().into(),
+                        font_size: FontSize::Px(30.0),
                         ..default()
                     },
                     TextColor(my_assets.font_color),
@@ -866,7 +879,7 @@ fn setup_ui(mut commands: Commands, my_assets: Res<YogaAssets>) {
             ));
             commands
                 .spawn((
-                    Button,
+                    bevy::ui_widgets::Button,
                     ResetViewButton,
                     Node {
                         width: Val::Px(100.0),
@@ -891,8 +904,8 @@ fn setup_ui(mut commands: Commands, my_assets: Res<YogaAssets>) {
                         children![(
                             Text::new("Reset View"),
                             TextFont {
-                                font: my_assets.font.clone(),
-                                font_size: 18.0,
+                                font: my_assets.font.clone().into(),
+                                font_size: FontSize::Px(18.0),
                                 ..default()
                             },
                             TextColor(my_assets.font_color),
@@ -1034,13 +1047,13 @@ fn spawn_main_axis(
 }
 
 fn bone_click(
-    mut click: On<Pointer<Release>>,
-    bones: Query<(Entity, &Bone, &mut PickSelection, &Name)>,
+    mut click: On<PointerRelease>,
+    bones: Query<(Entity, &Bone /*, &mut PickSelection*/, &Name)>,
 ) {
     click.propagate(false);
     let len = bones.iter().len();
     info!("click bone query len {}", len);
-    for (entity, _bone, mut pick, _name) in bones {
-        pick.is_selected = entity == click.entity;
+    for (_entity, _bone /*, mut pick*/, _name) in bones {
+        //pick.is_selected = entity == click.entity;
     }
 }

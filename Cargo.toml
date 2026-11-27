@@ -19,18 +19,16 @@ name = "yogamat_wasm"
 crate-type = ["cdylib", "rlib"]
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-bevy = { version = "0.18.0" }
+bevy = { version = "0.20.1" }
 rusqlite = "0.37.0"
 # rusqlite = "0.38.0"
 
 [dependencies]
-bevy = { version = "0.18.0", features = ["serialize", "bevy_ui"] }
-bevy_egui = "0.39.0"
+bevy = { version = "0.20.1", features = ["serialize", "bevy_ui"] }
+bevy_egui = "0.43"
 bincode = { version = "2.0.1", features =["serde", "derive"] }
 serde = "1.0.228"
 wasm-bindgen = "0.2.108"
-bevy_panorbit_camera = { version = "0.34.0", features = ["bevy_egui"] }
-transform-gizmo-bevy = { path = "../transform-gizmo/crates/transform-gizmo-bevy" }
-# bevy_mod_outline = "0.10.3"
-egui = "0.33.3"
+bevy_panorbit_camera = { version = "0.36", features = ["bevy_egui"] }
+egui = "0.36"
 fuzzy-matcher = "0.3.7"
